@@ -108,33 +108,57 @@ def _unpack_sav_streams(data: bytes) -> tuple[str, list[bytes]]:
     return "direct", [data]
 
 
+SUPPORTED_VERSIONS_MSG = (
+    "Supported PSS/E .sav versions: PSS/E v32.1 (PCD%LILL27), "
+    "PSS/E v33-v35 (PCD%PTI_SFL_ / LILL28-LILL30 rev<=5), "
+    "and PSS/E v35.6+/v36 (PCD%PTI_SFL_ / LILL3020 rev 6)."
+)
+
+
+def _extract_tag_hint(raw_bytes: bytes, s0: bytes | None = None) -> str:
+    src = s0 if s0 is not None else raw_bytes
+    if src.startswith(b"FuP_pHySPCD%"):
+        chunk = src[12:32]
+    else:
+        chunk = src[:24]
+    return chunk.decode("latin1", errors="replace").split("\x00", 1)[0].strip() or repr(src[:16])
+
+
 def decode_sav(sav_path: Path) -> dict[str, Any]:
     """Decode any supported PSS/E .sav binary file (v32 LILL27 or v33-v36 LILL28..30+ / PTI_SFL_)."""
     raw_bytes = sav_path.read_bytes()
-    container, streams = _unpack_sav_streams(raw_bytes)
-    s0 = streams[0]
+    s0: bytes | None = None
+    try:
+        container, streams = _unpack_sav_streams(raw_bytes)
+        s0 = streams[0]
 
-    # Direct files start with 'FuP_pHySPCD%LILLxx' -> format tag at offset 0x0c ('LILL27...')
-    if s0[0x0C:0x12] == b"LILL27" or s0[0x08:0x14] == b"LILL27":
-        decoded = _decode_lill27(s0, sav_path)
-        decoded["metadata"]["container"] = container
-        decoded["metadata"]["file_size_bytes"] = len(raw_bytes)
-        return decoded
+        # Direct files start with 'FuP_pHySPCD%LILLxx' -> format tag at offset 0x0c ('LILL27...')
+        if s0[0x0C:0x12] == b"LILL27" or s0[0x08:0x14] == b"LILL27":
+            decoded = _decode_lill27(s0, sav_path)
+            decoded["metadata"]["container"] = container
+            decoded["metadata"]["file_size_bytes"] = len(raw_bytes)
+            return decoded
 
-    tag_str = s0[0x00:0x10].decode("latin1", errors="replace").strip("\x00 ")
-    if tag_str.startswith("LILL27"):
-        decoded = _decode_lill27(b"FuP_pHySPCD%" + s0, sav_path)
-        decoded["metadata"]["container"] = container
-        decoded["metadata"]["file_size_bytes"] = len(raw_bytes)
-        return decoded
+        tag_str = s0[0x00:0x10].decode("latin1", errors="replace").strip("\x00 ")
+        if tag_str.startswith("LILL27"):
+            decoded = _decode_lill27(b"FuP_pHySPCD%" + s0, sav_path)
+            decoded["metadata"]["container"] = container
+            decoded["metadata"]["file_size_bytes"] = len(raw_bytes)
+            return decoded
 
-    if tag_str.startswith("LILL"):
-        return _decode_lill_v35(s0, streams, sav_path, file_size=len(raw_bytes), container=container)
+        if tag_str.startswith("LILL"):
+            return _decode_lill_v35(s0, streams, sav_path, file_size=len(raw_bytes), container=container)
 
-    if s0[0x0C:0x10] == b"LILL":
-        return _decode_lill_v35(s0[0x0C:], streams, sav_path, file_size=len(raw_bytes), container=container)
+        if s0[0x0C:0x10] == b"LILL":
+            return _decode_lill_v35(s0[0x0C:], streams, sav_path, file_size=len(raw_bytes), container=container)
 
-    raise ValueError(f"Unsupported .sav format: container={container!r}, head={s0[:32]!r}")
+        raise ValueError(f"Unsupported .sav format: container={container!r}, head={s0[:32]!r}")
+    except Exception as exc:
+        tag_hint = _extract_tag_hint(raw_bytes, s0)
+        raise ValueError(
+            f"Unable to decode '{sav_path.name}' (detected header: {tag_hint!r}). "
+            f"Please check the .sav file version. {SUPPORTED_VERSIONS_MSG} Details: {exc}"
+        ) from exc
 
 
 def _decode_lill27(data: bytes, sav_path: Path) -> dict[str, Any]:
@@ -835,6 +859,29 @@ def _find_v35_sysswd_offset(s0: bytes, start: int, nsys: int, nbr: int) -> int:
     return -1
 
 
+def _detect_v35_hdr_shift(s0: bytes) -> tuple[int, int]:
+    """Detect header alignment shift (0 for LILL28-30 rev<=5, +4 for LILL3020 rev>=6)."""
+    subrev = struct.unpack_from("<i", s0, 0x24)[0] if len(s0) >= 0x28 else 0
+    order = (4, 0, 8, 12, 16) if subrev >= 6 else (0, 4, 8, 12, 16)
+    for sh in order:
+        if 0x0764 + sh > len(s0):
+            continue
+        fl = struct.unpack_from("<28f", s0, 0x3C + sh)
+        h4 = struct.unpack_from("<4i", s0, 0xAC + sh)
+        blowup, sbase_cand = fl[0], fl[15]
+        nbus, nplant, ngen, nbr = h4
+        if not (0.5 <= blowup <= 1e4 and 0.1 <= sbase_cand <= 1e6):
+            continue
+        if not (0 <= nbus <= len(s0) // 16 and nplant >= 0 and ngen >= 0 and nbr >= 0):
+            continue
+        if nbus > 0 and 0x0764 + sh + 4 <= len(s0):
+            b0 = struct.unpack_from("<i", s0, 0x0764 + sh)[0]
+            if not (1 <= b0 // 1000 <= 999999):
+                continue
+        return sh, subrev
+    return (4 if subrev >= 6 else 0), subrev
+
+
 def _decode_lill_v35(
     s0: bytes,
     streams: list[bytes],
@@ -842,14 +889,15 @@ def _decode_lill_v35(
     file_size: int,
     container: str = "PTI_SFL_",
 ) -> dict[str, Any]:
-    """Decode PSS/E v33-v36 (LILL28/LILL29/LILL30+) .sav binary stream(s)."""
+    """Decode PSS/E v33-v36 (LILL28/LILL29/LILL30/LILL3020) .sav binary stream(s)."""
     format_tag = s0[0x00:0x0D].decode("latin1", errors="replace").strip("\x00 ")
     timestamp = s0[0x0D:0x24].decode("latin1", errors="replace").strip("\x00 ")
-    hdr_floats = struct.unpack_from("<28f", s0, 0x3C)
-    h = struct.unpack_from("<80i", s0, 0xAC)
+    hdr_shift, hdr_subrev = _detect_v35_hdr_shift(s0)
+    hdr_floats = struct.unpack_from("<28f", s0, 0x3C + hdr_shift)
+    h = struct.unpack_from("<80i", s0, 0xAC + hdr_shift)
 
-    title1 = s0[0x026C:0x02A8].decode("latin1", errors="replace").rstrip(" \x00")
-    title2 = s0[0x02A8:0x02E4].decode("latin1", errors="replace").rstrip(" \x00")
+    title1 = s0[0x026C + hdr_shift : 0x02A8 + hdr_shift].decode("latin1", errors="replace").rstrip(" \x00")
+    title2 = s0[0x02A8 + hdr_shift : 0x02E4 + hdr_shift].decode("latin1", errors="replace").rstrip(" \x00")
 
     nbus, nplant, ngen, nbr, ntrf, nswsh, n2tdc, nmtdc, njmp = h[0:9]
     ngne = h[9]
@@ -872,7 +920,12 @@ def _decode_lill_v35(
         digits = "".join(ch for ch in format_tag[4:6] if ch.isdigit())
         if digits:
             rev_val = int(digits)
-            rev_num = 35 if rev_val >= 30 else (33 if rev_val == 28 else 34)
+            if rev_val >= 31 or hdr_subrev >= 6:
+                rev_num = 36
+            elif rev_val >= 30:
+                rev_num = 35
+            else:
+                rev_num = 33 if rev_val == 28 else 34
 
     solver_options = {
         "itmx": h[10],
@@ -906,7 +959,7 @@ def _decode_lill_v35(
         "swvbnd_mvar": float(hdr_floats[25]),
     }
 
-    r = SavReader(s0, 0x0764)
+    r = SavReader(s0, 0x0764 + hdr_shift)
 
     # 1. Buses (part 1)
     bus_ext_raw = r.ints(nbus)
@@ -2469,14 +2522,17 @@ def compare_against_raw(decoded: dict[str, Any], raw_path: Path) -> dict[str, An
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Decode PSS/E v32 .sav binary saved case file.")
+    parser = argparse.ArgumentParser(description="Decode PSS/E .sav binary saved case file (v32.1 & v33-v36).")
     parser.add_argument("sav", type=Path, help="Input .sav file")
     parser.add_argument("--json", type=Path, help="Output JSON file path")
     parser.add_argument("--raw", type=Path, help="Output reconstructed .raw file path")
     parser.add_argument("--compare-raw", type=Path, help="Optional reference .raw file to verify against")
     args = parser.parse_args()
 
-    decoded = decode_sav(args.sav)
+    try:
+        decoded = decode_sav(args.sav)
+    except Exception as exc:
+        raise SystemExit(str(exc)) from None
     json_out = args.json or args.sav.with_name(args.sav.stem + "_decoded.json")
     raw_out = args.raw or args.sav.with_name(args.sav.stem + "_decoded.raw")
 

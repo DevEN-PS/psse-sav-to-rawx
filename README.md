@@ -8,7 +8,9 @@ Pure-Python binary decoder and `.rawx` JSON converter for Siemens PTI PSS/E `.sa
 
 - **Automatic Version Detection:**
   - PSS/E v32.1 (`FuP_pHySPCD%LILL27...`)
-  - PSS/E v33–v36 (`FuP_pHySPCD%PTI_SFL_...` multi-stream SFL containers and direct `LILL28`/`LILL29`/`LILL30+` headers)
+  - PSS/E v33–v35 (`FuP_pHySPCD%PTI_SFL_...` / `LILL28`–`LILL30` rev <= 5)
+  - PSS/E v35.6+/v36 (`FuP_pHySPCD%PTI_SFL_...` / `LILL3020` rev 6, `.sav` and `.cnv`)
+  - Clear version-check error messages if an unsupported or malformed `.sav` version is encountered
 - **Single-File & Batch Folder Conversion:** Convert one `.sav` file or an entire folder of `.sav` cases at once.
 - **Full `.rawx` Network & Solved `.sav` Results:**
   - Standard v36 `.rawx` tables (`caseid`, `general`–`tysl`, `bus`, `load`, `fixshunt`, `generator`, `acline` with 12 ratings and up to 4 owners, `transformer` 2W/3W, `area`, `zone`, `owner`, `swshunt`, `indmach`, `impcor`, `facts`, `twotermdc`, `vscdc`, `ntermdc*`, `msline`, `iatrans`, `sysswd`, `sub`, `subnode`, `subswd`)

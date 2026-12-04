@@ -12,7 +12,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 import psse_sav_to_rawx
-from psse_sav_to_rawx.decoder import _unpack_sav_streams, decode_sav
+from psse_sav_to_rawx.decoder import _detect_v35_hdr_shift, _unpack_sav_streams, decode_sav
 
 
 class TestPackageSmoke(unittest.TestCase):
@@ -55,8 +55,23 @@ class TestPackageSmoke(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             bad = Path(tmp) / "bad.sav"
             bad.write_bytes(b"NOT_A_SAV_FILE" + b"\x00" * 64)
-            with self.assertRaises(ValueError):
+            with self.assertRaises(ValueError) as ctx:
                 decode_sav(bad)
+            self.assertIn("Please check the .sav file version", str(ctx.exception))
+            self.assertIn("Supported PSS/E .sav versions", str(ctx.exception))
+
+    def test_lill3020_hdr_shift_detection(self) -> None:
+        import struct
+        buf = bytearray(0x800)
+        buf[0:12] = b"LILL30200000"
+        struct.pack_into("<i", buf, 0x24, 6)
+        struct.pack_into("<f", buf, 0x40, 5.0)       # blowup_pu shifted +4
+        struct.pack_into("<f", buf, 0x40 + 60, 100.0) # sbase shifted +4
+        struct.pack_into("<4i", buf, 0xB0, 1, 0, 0, 0) # nbus=1 shifted +4
+        struct.pack_into("<i", buf, 0x0768, 101000)   # bus 101 shifted +4
+        sh, subrev = _detect_v35_hdr_shift(bytes(buf))
+        self.assertEqual(subrev, 6)
+        self.assertEqual(sh, 4)
 
 
 if __name__ == "__main__":

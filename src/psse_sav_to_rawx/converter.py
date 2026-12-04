@@ -1314,7 +1314,13 @@ def main() -> None:
             raise SystemExit(1)
         return
 
-    rawx_obj = _convert_single_file(in_path, out_path, compact=args.compact)
+    try:
+        rawx_obj = _convert_single_file(in_path, out_path, compact=args.compact)
+    except Exception as exc:
+        msg = str(exc)
+        if "Supported PSS/E .sav versions" not in msg:
+            msg = f"{msg}. Please check the .sav file version. {SUPPORTED_VERSIONS_MSG}"
+        raise SystemExit(f"Error converting '{in_path.name}': {msg}") from None
     net = rawx_obj["network"]
     summary = {row[1]: (row[2], row[3]) for row in net["system_summary"]["data"]}
     print(f"Converted: {in_path}")

@@ -3,7 +3,7 @@
 from .converter import build_rawx_from_sav, write_rawx_json
 from .decoder import compare_against_raw, decode_sav, export_raw
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "__version__",
