@@ -1,0 +1,40 @@
+MIT License + Clean-Room / No-Siemens-Dependencies Declaration
+================================================================
+
+Clean-Room Implementation Notice (No Siemens DLL / EXE Used)
+------------------------------------------------------------
+This software is an independent, pure-Python implementation written strictly
+using Python standard library modules (argparse, cmath, json, math, pathlib,
+struct, sys, typing).
+
+It does NOT use, bundle, link against, load, call, wrap, invoke, or redistribute
+any Siemens / PTI PSS/E executables (.exe), dynamic link libraries (.dll),
+Python extension binaries (.pyd), COM objects, or proprietary runtime modules
+(such as psspy or redirect). The tool reads raw bytes from .sav files directly.
+
+"PSS/E" and "PTI" are trademarks of Siemens Industry, Inc. / Siemens Energy.
+This toolkit is an independent utility and is not affiliated with, sponsored by,
+or endorsed by Siemens.
+
+
+MIT License
+-----------
+Copyright (c) 2026 Devaraj E
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

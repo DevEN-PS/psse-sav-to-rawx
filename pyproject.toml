@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "psse-sav-to-rawx"
+version = "1.0.0"
+description = "Pure-Python PSS/E binary .sav (v32.1 & v33-v36) to .rawx converter (zero Siemens DLL/EXE dependencies)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    {name = "Devaraj E", email = "devaraj.19ee008@cambridge.edu.in"},
+]
+keywords = ["psse", "sav", "rawx", "power-flow", "power-systems", "pti"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/DevEN-PS/psse-sav-to-rawx"
+Repository = "https://github.com/DevEN-PS/psse-sav-to-rawx"
+Issues = "https://github.com/DevEN-PS/psse-sav-to-rawx/issues"
+
+[project.scripts]
+psse-sav-to-rawx = "psse_sav_to_rawx.converter:main"
+sav-to-rawx = "psse_sav_to_rawx.converter:main"
+psse-sav-decode = "psse_sav_to_rawx.decoder:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

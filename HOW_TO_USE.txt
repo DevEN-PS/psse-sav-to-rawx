@@ -1,0 +1,47 @@
+PSS/E .sav to .rawx Converter - How to Use
+==========================================
+
+Requirements
+------------
+- Python 3.10 or newer (standard library only; no pip installs needed).
+- Does NOT require Siemens PSS/E, psspy, or any Siemens DLL/EXE installed.
+
+
+Quick Start (Interactive Mode)
+------------------------------
+1. Open PowerShell or Command Prompt in this folder:
+       cd "C:\Users\Devaraj E\OneDrive\Documents\PTI\PSSE35\EXAMPLE\psse_sav_to_rawx"
+
+2. Run main.py:
+       python main.py
+
+3. At the prompt:
+   - Enter the full path to a single .sav file (for example, C:\path\to\case.sav), OR
+   - Enter the full path to a folder containing .sav files.
+   - Press Enter at the second prompt to use the default output path:
+       * Single file -> <input_stem>.rawx
+       * Folder      -> <input_folder>\converted_rawx\*.rawx
+
+
+Command-Line Usage (main.py)
+----------------------------
+1. Convert a single .sav file (auto-outputs <sav_stem>.rawx):
+       python main.py "C:\path\to\case.sav"
+
+2. Convert a single .sav file to a specific .rawx path:
+       python main.py "C:\path\to\case.sav" -o "C:\path\to\output.rawx"
+
+3. Convert all .sav files in a folder into a target folder:
+       python main.py "C:\path\to\sav_folder" -o "C:\path\to\output_folder"
+
+4. Write minified (compact) JSON to reduce file size:
+       python main.py "C:\path\to\case.sav" --compact
+
+
+Decoder / Inspection Usage (decode_psse_sav.py)
+-----------------------------------------------
+- Export decoded raw binary structures to JSON and v32-style ASCII .raw:
+       python decode_psse_sav.py "C:\path\to\case.sav"
+
+- Compare decoded static network data against a reference .raw file:
+       python decode_psse_sav.py "C:\path\to\case.sav" --compare-raw "C:\path\to\ref.raw"

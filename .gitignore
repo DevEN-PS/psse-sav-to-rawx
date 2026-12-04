@@ -1,0 +1,21 @@
+# Python packaging / build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Virtual environments & caches
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Proprietary / user case data (avoid committing private grid models)
+*.sav
+*.raw
+*.rawx
+converted_rawx/
